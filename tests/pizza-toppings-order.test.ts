@@ -862,46 +862,32 @@ async function main() {
             'classic',
           ).data,
         );
+        // A pizza shop prints the slip layout: a line per change, a charged topping with its price.
         const itemRows = (printed: string[]) => {
-          const from = printed.findIndex((row) => row.includes('Garden'));
-          const to = printed.findIndex((row, index) => index > from && /ADD BACON/.test(row));
-          return printed.slice(
-            from,
-            printed.indexOf('', to) > 0 ? printed.indexOf('', to) : to + 12,
-          );
+          const from = printed.findIndex((row) => row.includes('1 Garden'));
+          return printed.slice(from, printed.indexOf('-'.repeat(42), from));
         };
-        console.log(
-          `  kitchen ticket, 42 columns:\n${itemRows(ticket)
-            .map((row) => `    |${row}`)
-            .join('\n')}`,
-        );
-        console.log(
-          `  classic receipt, 42 columns:\n${itemRows(receipt)
-            .map((row) => `    |${row}`)
-            .join('\n')}`,
-        );
-        for (const [name, printed] of [
-          ['kitchen ticket', ticket],
-          ['classic receipt', receipt],
-        ] as const) {
-          for (const line of ['NO OLIVES', 'EXTRA CHEESE', 'ADD BACON', 'EXTRA CHEESE'])
-            assertOrThrow(
-              printed.some((row) => row.trim() === line || row.trim().endsWith(line)),
-              `${name}: prints ${line}`,
-            );
-        }
-        // The charge lines are for the customer. A cook would read "+ Topping x2" as two more to put on.
+        const priced = (big: string, amount: string) =>
+          big + ' '.repeat(42 - 2 * big.length - amount.length) + amount;
+        const items = [
+          priced('1 Garden (Large)', '23.00'),
+          '  NO Olives',
+          priced('  + EXTRA Cheese', '2.25'),
+          priced('  + Bacon', '2.25'),
+          priced('1 Half & Half', '23.00'),
+          '  (Large)',
+          '  1ST HALF: Island',
+          priced('    + Bacon', '1.13'),
+          '  2ND HALF: Classic',
+          '  Pepperoni',
+          priced('    + EXTRA Cheese', '1.13'),
+        ];
+        same(itemRows(ticket), items, 'kitchen slip: the items, each change and topping price');
+        same(itemRows(receipt), items, 'receipt: the same item lines');
+        // The per-topping lines are the charge, so neither prints the add-on line under them.
         assertOrThrow(
-          !ticket.some((row) => /topping/i.test(row)),
-          'kitchen ticket: prints no topping charge line',
-        );
-        assertOrThrow(
-          receipt.some((row) => /\+ Topping x2/.test(row) && /4\.50/.test(row)),
-          'classic receipt: prints the Topping add-on with its count and amount',
-        );
-        assertOrThrow(
-          receipt.some((row) => /\+ Half topping x2/.test(row) && /2\.26/.test(row)),
-          'classic receipt: prints the Half topping add-on',
+          ![...ticket, ...receipt].some((row) => /topping/i.test(row)),
+          'neither prints a Topping add-on line',
         );
 
         const dips = { id: 'ad-dips-ranch', name: 'Ranch', price: 1.25, quantity: 1 };

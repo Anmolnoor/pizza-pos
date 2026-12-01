@@ -71,6 +71,7 @@ import {
   renderCompactReceiptViaDocument,
 } from './document-compact';
 import { renderKotDocumentToLines, renderKotViaDocument } from './document-kot';
+import { isPizzaShop, pizzaKitchenSlip, pizzaReceipt } from '../pizza/slip';
 import {
   renderDeliverySlipViaDocument,
   type DeliverySlipItemRow,
@@ -1248,7 +1249,14 @@ export async function printKOT(
       ...kotCustomerContactFields(order),
     };
     let data: Buffer;
-    if (rasterCapabilityEnabled(capabilities)) {
+    if (isPizzaShop()) {
+      data = pizzaKitchenSlip(kotOrder, items, stationName, timezone, {
+        columns: cols,
+        cutMode: profile.cutMode,
+        capabilities,
+        warnings,
+      });
+    } else if (rasterCapabilityEnabled(capabilities)) {
       const documentResult = renderKotViaDocument(kotOrder, items, stationName, {
         columns: cols,
         language: normalizePrintLanguage(language ?? biz?.language),
@@ -2209,21 +2217,28 @@ export function prepareReceipt(
 
   const { profile, columns, capabilities } = resolvePrinterContext(printer, arabicShapingOverride);
   const warnings: PrintWarning[] = [];
-  const data = formatReceipt(
-    order,
-    bill,
-    business,
-    template,
-    columns,
-    useUnicode,
-    isReprint,
-    profile.cutMode,
-    warnings,
-    capabilities.shaping.arabic,
-    language,
-    additionalLanguage,
-    capabilities,
-  );
+  const data = usesPizzaReceipt(template)
+    ? pizzaReceipt(order, bill, business, isReprint, {
+        columns,
+        cutMode: profile.cutMode,
+        capabilities,
+        warnings,
+      })
+    : formatReceipt(
+        order,
+        bill,
+        business,
+        template,
+        columns,
+        useUnicode,
+        isReprint,
+        profile.cutMode,
+        warnings,
+        capabilities.shaping.arabic,
+        language,
+        additionalLanguage,
+        capabilities,
+      );
   return { printer, data, warnings, columns };
 }
 
@@ -2629,7 +2644,7 @@ async function rasterizeReceiptIfEnabled(
   additionalLanguage: string | undefined,
 ): Promise<ReturnType<typeof prepareReceipt>> {
   const { profile, capabilities } = resolvePrinterContext(prepared.printer, arabicShapingOverride);
-  if (!rasterCapabilityEnabled(capabilities)) return prepared;
+  if (!rasterCapabilityEnabled(capabilities) || usesPizzaReceipt(template)) return prepared;
   const document = receiptDocumentLines(
     order,
     bill,
@@ -2772,6 +2787,13 @@ export function formatReceipt(
     console.error('[Printer] formatReceipt error:', err);
     throw err;
   }
+}
+
+/** True when `template` is the core classic receipt of a pizza shop, which prints the pizza slip. */
+function usesPizzaReceipt(template?: string): boolean {
+  const selection = parseBillTemplateSelection(template);
+  if (selection && selection.source !== 'core') return false;
+  return isPizzaShop() && normalizeReceiptTemplate(selection?.id ?? template) === 'classic';
 }
 
 export function normalizeReceiptTemplate(template?: string): 'classic' | 'compact' {

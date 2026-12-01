@@ -286,7 +286,9 @@ no such line. The item heading stays the product name and variant. An item with 
 An extra of an ingredient and an added topping are named by the detail lines, under the pizza or
 half they are on: `EXTRA CHEESE` and `ADD BACON`. They are charged through two add-ons,
 `ad-topping` and `ad-topping-half`. A receipt prints those after the detail lines as any add-on,
-`+ Topping x2` or `+ Half topping x2` with the amount. A kitchen ticket does not print them:
+`+ Topping x2` or `+ Half topping x2` with the amount. A store on the `pizza` setup profile prints
+the backend receipt and kitchen ticket as [pizza shop slips](#pizza-shop-slips) instead, with each
+topping priced on its own line. A kitchen ticket does not print them:
 under the lines that name the toppings, a count of charges reads as more toppings to put on.
 `kitchenAddons()` in `shared/pizza/toppings.ts` takes the two out of an item's add-ons, by id,
 on every kitchen ticket path: `buildKotPrintData` on the backend, and `buildKotBytes`,
@@ -396,6 +398,42 @@ that read the raw order call `kotScheduleLine()` with the order. The document pa
 instant as `KotOrderSnapshot.scheduledFor` and `KotHeaderBlock.scheduledFor` only while the setting
 is on, and `renderKotDocumentToLines` prints what the document carries. The word is English on every ticket. Kitchen display payloads do not carry
 `scheduled_for`, so the display shows no such line.
+
+### Pizza shop slips
+
+A store whose `setup_profile` setting is `pizza` prints one slip layout for the customer receipt
+and the kitchen ticket, from `main/pizza/slip.ts`. `prepareReceipt()` uses it for the core classic
+receipt template, so a print and a preview of that template get it; the compact, merchant and
+tax-pack templates print as before. `printKOT()` uses it for every backend kitchen ticket. The
+browser and WebUSB print paths keep their layouts.
+
+The slip prints the title (the shop name on the receipt, the station name upper-cased on the
+kitchen ticket), the order number, the order type (`DELIVERY`, `PICKUP`, `DINE IN`) and the
+customer's name, phone and delivery address in double-size text, the date and time in normal
+size. The kitchen ticket adds the scheduled time, the delivery note and the order note
+(`NOTE: Pay at pickup`) to the customer block. A name that is only the phone number again is left
+out. Each item prints in double size with its amount in normal size at the right edge of the same
+line: the line's subtotal less its add-on charges. Under it come its recipe as one line per
+change (`slipChanges()` in `shared/pizza/ticket.ts`, through `withSlipChanges()`): `NO Olives`,
+`+ EXTRA Cheese`, `+ Bacon`, the halves and the deal's pizzas, each charged topping with the price
+of its topping add-on times the item quantity. Other add-ons follow with their charge, then the
+item note after `>>`. The amounts add up to the line subtotal, so the item lines add up to the
+subtotal. A recipe that cannot be written out prints `RECIPE NOT PRINTED - CHECK ORDER` and
+keeps its `+ Topping` add-on line.
+
+The subtotal, discount, charges and taxes print in normal size, then the grand total and the
+payment status in double size: `PAID - Cash` with any cash received and change, `REFUNDED`, or
+`PAYMENT DUE - <amount>` after the payments made. These come from the bill document
+(`buildBillPrintData`, `buildBillDocument`), so the receipt prints the classic receipt's numbers.
+The receipt ends with the invoice number, the shop's address, phone, tax registration number and
+handle, the footer note and the branding line. The kitchen ticket prints the order's totals from
+the order row; it is paid or refunded when every bill of the order is, and due otherwise, so an
+order sent to the kitchen to pay later shows what to collect.
+
+A line format token sets one text size for a whole line, so each priced item line is written as
+its own `{RAW_BYTES:...}` line in ASCII; any other character prints as `?`. The slip lays out at
+the paper's full width in text mode whatever the printer's [text size](#text-size) and raster
+setting. `tests/pizza-slip.test.ts` checks both slips line for line from the printed bytes.
 
 ## Transports
 
