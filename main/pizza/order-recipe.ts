@@ -2,7 +2,7 @@
 import type Database from 'better-sqlite3';
 import { getDatabase } from '../db';
 import { RecipeError, recipeKey, validateRecipe } from '../../shared/pizza/recipe';
-import { RECIPE_NOT_PRINTED, ticketLines } from '../../shared/pizza/ticket';
+import { RECIPE_NOT_PRINTED, slipChanges, ticketLines } from '../../shared/pizza/ticket';
 import {
   HALF_TOPPING_ADDON,
   kitchenAddons,
@@ -261,6 +261,32 @@ export function withRecipeDetailLines<T>(
   field = 'detailLines',
   logged?: Set<unknown>,
 ): T {
+  return withRecipeWritten(
+    items,
+    field,
+    [RECIPE_NOT_PRINTED],
+    (catalog, recipe) => ticketLines(catalog, recipe, columns).detailLines,
+    logged,
+  );
+}
+
+/** Order items with `slipChanges`, one slip line per change of each recipe, written as above. */
+export function withSlipChanges<T>(items: T): T {
+  return withRecipeWritten(
+    items,
+    'slipChanges',
+    [{ indent: 0, text: RECIPE_NOT_PRINTED }],
+    slipChanges,
+  );
+}
+
+function withRecipeWritten<T>(
+  items: T,
+  field: string,
+  fallback: unknown,
+  write: (catalog: PizzaCatalog, recipe: OrderLineRecipe) => unknown,
+  logged?: Set<unknown>,
+): T {
   if (!Array.isArray(items) || !items.some(recipeOf)) return items;
   let catalog: PizzaCatalog | undefined;
   let menuError: unknown;
@@ -272,18 +298,18 @@ export function withRecipeDetailLines<T>(
   return items.map((item) => {
     const recipe = recipeOf(item);
     if (!recipe) return item;
-    let detailLines = [RECIPE_NOT_PRINTED];
+    let written = fallback;
     try {
       if (!catalog) throw menuError;
       if (!hasPrintableShape(recipe)) throw new Error('The recipe is not in a printable shape');
-      detailLines = ticketLines(catalog, recipe, columns).detailLines;
+      written = write(catalog, recipe);
     } catch (error) {
       if (!logged?.has(item.id))
         console.warn(`[Pizza] Recipe not printed for order item ${item.id}:`, error);
       if (logged && logged.size > 1000) logged.clear();
       logged?.add(item.id);
     }
-    return { ...item, [field]: detailLines };
+    return { ...item, [field]: written };
   }) as T;
 }
 
