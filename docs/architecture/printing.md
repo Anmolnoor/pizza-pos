@@ -431,7 +431,9 @@ the order row; it is paid or refunded when every bill of the order is, and due o
 order sent to the kitchen to pay later shows what to collect.
 
 A line format token sets one text size for a whole line, so each priced item line is written as
-its own `{RAW_BYTES:...}` line in ASCII; any other character prints as `?`. The slip lays out at
+its own `{RAW_BYTES:...}` line in ASCII; any other character prints as `?`. A 12-dot feed
+(`ESC J 12`) follows every double-size line so they do not touch, and a blank line separates the
+items. The slip lays out at
 the paper's full width in text mode whatever the printer's [text size](#text-size) and raster
 setting. `tests/pizza-slip.test.ts` checks both slips line for line from the printed bytes.
 

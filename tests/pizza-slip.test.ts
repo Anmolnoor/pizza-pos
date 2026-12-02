@@ -20,7 +20,7 @@ const { measureEscPos } = require('./helpers/receipt-column-measure');
 const net = require('node:net');
 const { initDatabase, getDatabase, upsertSettings } = require('../main/db');
 const { registerRoutes } = require('../main/routes/index');
-const { printKOTDetailed, prepareReceipt } = require('../main/printers/thermal');
+const { escPosToText, printKOTDetailed, prepareReceipt } = require('../main/printers/thermal');
 const { getEffectiveOrderItems } = require('../main/routes/printers');
 const sample = require('./fixtures/pizza-sample-menu.json');
 
@@ -100,14 +100,18 @@ function read(bytes: Buffer) {
   const measured = measureEscPos(bytes);
   for (const line of measured.lines)
     assertOrThrow(line.cells <= COLUMNS, `"${line.text}" fits ${COLUMNS} columns`);
-  let gaps = 0;
-  for (let at = bytes.indexOf(GAP); at !== -1; at = bytes.indexOf(GAP, at + 1)) gaps += 1;
+  // The bytes after each printed line, up to the next line's end.
+  const after: Buffer[] = [];
+  for (let start = 0, end; (end = bytes.indexOf(0x0a, start)) !== -1; start = end + 1)
+    after.push(bytes.subarray(end + 1, bytes.indexOf(0x0a, end + 1) >>> 0));
   return {
     rows: measured.lines.map((line: any) => line.text),
     big: (text: string) =>
       measured.lines.some((line: any) => line.text === text && !line.fontASingleSize),
-    /** Every double-size line has a gap under it. */
-    gapped: gaps === measured.lines.filter((line: any) => !line.fontASingleSize).length,
+    /** A gap under every double-size line and under no other. */
+    gapped: measured.lines.every(
+      (line: any, index: number) => Boolean(after[index]?.includes(GAP)) === !line.fontASingleSize,
+    ),
   };
 }
 
@@ -260,7 +264,8 @@ async function main() {
   await runCases('pizza-slip', {
     'Case 1: a paid delivery receipt prints the approved layout': async () => {
       const order = await placeOrder('delivery');
-      const printed = receipt(order, await payInCash(order));
+      const bill = await payInCash(order);
+      const printed = receipt(order, bill);
       same(
         printed.rows,
         [
@@ -281,6 +286,8 @@ async function main() {
         'the receipt',
       );
       assertOrThrow(printed.gapped, 'every double-size line on the receipt has a gap under it');
+      const preview = escPosToText(prepareReceipt(order, bill, business(order), 'classic').data);
+      assertOrThrow(!/[\x00-\x09\x0b-\x1f]/.test(preview), 'the text preview has no printer bytes');
       for (const text of ['#ORD-20261130-0003', 'DELIVERY', 'Alex', '1 Example Street'])
         assertOrThrow(printed.big(text), `${text} is double size`);
       for (const text of [ITEMS[0], ITEMS[2], bigRow('TOTAL', '$55.40'), 'PAID - Cash'])

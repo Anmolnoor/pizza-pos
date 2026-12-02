@@ -5031,7 +5031,7 @@ export function escPosToText(data: Buffer | Uint8Array): string {
         flushLine();
         activeCodePage = THERMAL_CODE_PAGE_BY_ID[bytes[i + 2]] ?? 'utf8';
         i += 3;
-      } else if (command === 0x21 || command === 0x45 || command === 0x61) {
+      } else if (command === 0x21 || command === 0x45 || command === 0x61 || command === 0x4a) {
         i += 3;
       } else if (command === 0x64) {
         flushLine();
