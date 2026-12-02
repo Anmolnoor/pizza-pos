@@ -102,12 +102,16 @@ function pricedLine(big: string, amount: string, columns: number): string {
   return `{RAW_BYTES:${bytes.toString('base64')}}`;
 }
 
+/** ESC J 12: a 1.5 mm feed under a double-size line, which the printer otherwise prints touching the next. */
+const GAP = `{RAW_BYTES:${Buffer.from([0x1b, 0x4a, 0x0c]).toString('base64')}}`;
+
 /** Collects token lines for `buildEscPos` at `columns` normal-size cells a line. */
 function slipWriter(columns: number, capabilities: ThermalPrinterCapabilities) {
   const half = Math.floor(columns / 2);
   const lines = ['{INIT}'];
   const clean = (text: string) =>
     normalizeThermalText(text.replace(/\s+/g, ' ').trim(), capabilities);
+  const pushBig = (line: string) => lines.push(line, GAP);
   const writer = {
     lines,
     rule: () => lines.push('-'.repeat(columns)),
@@ -119,7 +123,7 @@ function slipWriter(columns: number, capabilities: ThermalPrinterCapabilities) {
       for (const line of wrap(clean(text), columns)) lines.push(`{CENTER}${line}{/CENTER}`);
     },
     bigCenter: (text: string) => {
-      for (const line of wrap(clean(text), half)) lines.push(`{CENTER}${BIG(line)}{/CENTER}`);
+      for (const line of wrap(clean(text), half)) pushBig(`{CENTER}${BIG(line)}{/CENTER}`);
     },
     /** Double-size text at `indent`, its later lines `hang` further in; `amount` beside the first. */
     big: (text: string, indent = 0, amount = '', hang = 0) => {
@@ -127,7 +131,7 @@ function slipWriter(columns: number, capabilities: ThermalPrinterCapabilities) {
       const rows = wrap(clean(text), first - indent, half - indent - hang);
       rows.forEach((row, index) => {
         const line = ' '.repeat(indent + (index === 0 ? 0 : hang)) + row;
-        lines.push(index === 0 && amount ? pricedLine(line, amount, columns) : BIG(line));
+        pushBig(index === 0 && amount ? pricedLine(line, amount, columns) : BIG(line));
       });
     },
     row: (label: string, amount: string) => {
@@ -143,7 +147,7 @@ function slipWriter(columns: number, capabilities: ThermalPrinterCapabilities) {
     bigRow: (label: string, amount: string) => {
       const text = clean(label);
       const pad = half - displayCellWidth(text) - displayCellWidth(amount);
-      if (pad >= 1) lines.push(BIG(text + ' '.repeat(pad) + amount));
+      if (pad >= 1) pushBig(BIG(text + ' '.repeat(pad) + amount));
       else writer.big(`${text} ${amount}`);
     },
   };
@@ -237,7 +241,8 @@ function contactLines(name: string, phone: string, rest: string[]): string[] {
  */
 function writeItems(write: SlipWriter, items: Row[], money: Money, round: (n: number) => number) {
   write.rule();
-  for (const item of withSlipChanges(items) as Row[]) {
+  (withSlipChanges(items) as Row[]).forEach((item, index) => {
+    if (index > 0) write.blank();
     const quantity = Number(item?.quantity) || 0;
     const addons = addonList(item?.addons);
     const changes: SlipChange[] = Array.isArray(item?.slipChanges) ? item.slipChanges : [];
@@ -273,7 +278,7 @@ function writeItems(write: SlipWriter, items: Row[], money: Money, round: (n: nu
     }
     const note = String(item?.special_instructions ?? '').trim();
     if (note) write.big(`>> ${note}`, 2);
-  }
+  });
 }
 
 function addonList(value: unknown): Row[] {

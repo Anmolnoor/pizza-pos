@@ -20,7 +20,7 @@ const { measureEscPos } = require('./helpers/receipt-column-measure');
 const net = require('node:net');
 const { initDatabase, getDatabase, upsertSettings } = require('../main/db');
 const { registerRoutes } = require('../main/routes/index');
-const { printKOTDetailed, prepareReceipt } = require('../main/printers/thermal');
+const { escPosToText, printKOTDetailed, prepareReceipt } = require('../main/printers/thermal');
 const { getEffectiveOrderItems } = require('../main/routes/printers');
 const sample = require('./fixtures/pizza-sample-menu.json');
 
@@ -73,6 +73,7 @@ const ITEMS = [
   '  Pepperoni (Large)',
   priced('  + Bacon', '2.25'),
   priced('  + Mushrooms', '2.25'),
+  '',
   priced('1 Half & Half', '23.00'),
   '  (Large)',
   '  1ST HALF: Island',
@@ -91,15 +92,26 @@ const HEADER = (title: string, type: string) => [
 const CHANGE = [row('Cash Received', '$60.00'), row('Change Returned', '$4.60')];
 const TOTALS = [row('Subtotal', '$52.76'), row('GST @5%', '$2.64'), bigRow('TOTAL', '$55.40')];
 
+/** ESC J 12: feed 12 dots, about 1.5 mm, so double-size lines do not touch. */
+const GAP = Buffer.from([0x1b, 0x4a, 0x0c]);
+
 /** Printed rows, and which of them are double size, read from the bytes. */
 function read(bytes: Buffer) {
   const measured = measureEscPos(bytes);
   for (const line of measured.lines)
     assertOrThrow(line.cells <= COLUMNS, `"${line.text}" fits ${COLUMNS} columns`);
+  // The bytes after each printed line, up to the next line's end.
+  const after: Buffer[] = [];
+  for (let start = 0, end; (end = bytes.indexOf(0x0a, start)) !== -1; start = end + 1)
+    after.push(bytes.subarray(end + 1, bytes.indexOf(0x0a, end + 1) >>> 0));
   return {
     rows: measured.lines.map((line: any) => line.text),
     big: (text: string) =>
       measured.lines.some((line: any) => line.text === text && !line.fontASingleSize),
+    /** A gap under every double-size line and under no other. */
+    gapped: measured.lines.every(
+      (line: any, index: number) => Boolean(after[index]?.includes(GAP)) === !line.fontASingleSize,
+    ),
   };
 }
 
@@ -252,7 +264,8 @@ async function main() {
   await runCases('pizza-slip', {
     'Case 1: a paid delivery receipt prints the approved layout': async () => {
       const order = await placeOrder('delivery');
-      const printed = receipt(order, await payInCash(order));
+      const bill = await payInCash(order);
+      const printed = receipt(order, bill);
       same(
         printed.rows,
         [
@@ -272,6 +285,9 @@ async function main() {
         ],
         'the receipt',
       );
+      assertOrThrow(printed.gapped, 'every double-size line on the receipt has a gap under it');
+      const preview = escPosToText(prepareReceipt(order, bill, business(order), 'classic').data);
+      assertOrThrow(!/[\x00-\x09\x0b-\x1f]/.test(preview), 'the text preview has no printer bytes');
       for (const text of ['#ORD-20261130-0003', 'DELIVERY', 'Alex', '1 Example Street'])
         assertOrThrow(printed.big(text), `${text} is double size`);
       for (const text of [ITEMS[0], ITEMS[2], bigRow('TOTAL', '$55.40'), 'PAID - Cash'])
@@ -299,6 +315,7 @@ async function main() {
         ],
         'the kitchen slip',
       );
+      assertOrThrow(printed.gapped, 'every double-size line on the slip has a gap under it');
       assertOrThrow(printed.big('KITCHEN'), 'the station is double size');
       db.prepare("UPDATE bills SET payment_status = 'refunded' WHERE order_id = ?").run(order.id);
       const refunded = await kitchenSlip(order);
