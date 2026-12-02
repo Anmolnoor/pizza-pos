@@ -874,6 +874,7 @@ async function main() {
           '  NO Olives',
           priced('  + EXTRA Cheese', '2.25'),
           priced('  + Bacon', '2.25'),
+          '',
           priced('1 Half & Half', '23.00'),
           '  (Large)',
           '  1ST HALF: Island',

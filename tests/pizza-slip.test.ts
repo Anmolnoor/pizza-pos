@@ -73,6 +73,7 @@ const ITEMS = [
   '  Pepperoni (Large)',
   priced('  + Bacon', '2.25'),
   priced('  + Mushrooms', '2.25'),
+  '',
   priced('1 Half & Half', '23.00'),
   '  (Large)',
   '  1ST HALF: Island',
@@ -91,15 +92,22 @@ const HEADER = (title: string, type: string) => [
 const CHANGE = [row('Cash Received', '$60.00'), row('Change Returned', '$4.60')];
 const TOTALS = [row('Subtotal', '$52.76'), row('GST @5%', '$2.64'), bigRow('TOTAL', '$55.40')];
 
+/** ESC J 12: feed 12 dots, about 1.5 mm, so double-size lines do not touch. */
+const GAP = Buffer.from([0x1b, 0x4a, 0x0c]);
+
 /** Printed rows, and which of them are double size, read from the bytes. */
 function read(bytes: Buffer) {
   const measured = measureEscPos(bytes);
   for (const line of measured.lines)
     assertOrThrow(line.cells <= COLUMNS, `"${line.text}" fits ${COLUMNS} columns`);
+  let gaps = 0;
+  for (let at = bytes.indexOf(GAP); at !== -1; at = bytes.indexOf(GAP, at + 1)) gaps += 1;
   return {
     rows: measured.lines.map((line: any) => line.text),
     big: (text: string) =>
       measured.lines.some((line: any) => line.text === text && !line.fontASingleSize),
+    /** Every double-size line has a gap under it. */
+    gapped: gaps === measured.lines.filter((line: any) => !line.fontASingleSize).length,
   };
 }
 
@@ -272,6 +280,7 @@ async function main() {
         ],
         'the receipt',
       );
+      assertOrThrow(printed.gapped, 'every double-size line on the receipt has a gap under it');
       for (const text of ['#ORD-20261130-0003', 'DELIVERY', 'Alex', '1 Example Street'])
         assertOrThrow(printed.big(text), `${text} is double size`);
       for (const text of [ITEMS[0], ITEMS[2], bigRow('TOTAL', '$55.40'), 'PAID - Cash'])
@@ -299,6 +308,7 @@ async function main() {
         ],
         'the kitchen slip',
       );
+      assertOrThrow(printed.gapped, 'every double-size line on the slip has a gap under it');
       assertOrThrow(printed.big('KITCHEN'), 'the station is double size');
       db.prepare("UPDATE bills SET payment_status = 'refunded' WHERE order_id = ?").run(order.id);
       const refunded = await kitchenSlip(order);
