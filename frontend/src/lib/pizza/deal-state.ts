@@ -157,9 +157,11 @@ function pizzaSummary(catalog: PizzaCatalog, recipe: PizzaRecipe): string {
   );
   return [
     names.join(' / '),
+    ...(recipe.whole?.indian ? ['INDIAN STYLE'] : []),
     ...changes('NO', recipe.whole?.removed),
     ...changes('EXTRA', recipe.whole?.extra),
     ...changes('ADD', added),
+    ...(recipe.spice ? [`SPICE: ${recipe.spice.replace('-', ' ').toUpperCase()}`] : []),
   ].join(' · ');
 }
 

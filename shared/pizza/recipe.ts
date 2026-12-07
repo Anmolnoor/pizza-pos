@@ -6,8 +6,11 @@ import type {
   PizzaCatalog,
   PizzaPart,
   PizzaRecipe,
+  SpiceLevel,
 } from './types';
-import { MAX_ADDED_TOPPINGS } from './toppings';
+import { INDIAN_STYLE, MAX_ADDED_TOPPINGS } from './toppings';
+
+export const SPICE_LEVELS: readonly SpiceLevel[] = ['mild', 'medium', 'hot', 'extra-hot'];
 
 /** A recipe the menu does not allow; the message tells the cashier what to do. */
 export class RecipeError extends Error {}
@@ -45,6 +48,7 @@ function copyPart(part: PizzaPart): PizzaPart {
   const added = sorted(part.added);
   if (extra.length > 0) copy.extra = extra;
   if (added.length > 0) copy.added = added;
+  if (part.indian) copy.indian = true;
   return copy;
 }
 
@@ -54,6 +58,7 @@ function copyPizza(recipe: PizzaRecipe): PizzaRecipe {
   if (recipe.halves) copy.halves = [copyPart(recipe.halves[0]), copyPart(recipe.halves[1])];
   if (recipe.cook) copy.cook = recipe.cook;
   if (recipe.cut) copy.cut = recipe.cut;
+  if (recipe.spice) copy.spice = recipe.spice;
   return copy;
 }
 
@@ -80,7 +85,14 @@ function checkPart(catalog: PizzaCatalog, raw: unknown, label: string): void {
   const lists = [part.removed ?? [], part.extra ?? [], part.added ?? []];
   if (!lists.every(Array.isArray)) throw new RecipeError(UNREADABLE);
   const [removed, extra, added] = lists as unknown[][];
-  const has = (name: unknown) => pizza.ingredients.includes(name as string);
+  if (part.indian != null && part.indian !== true) throw new RecipeError(UNREADABLE);
+  // Indian style is charged as a topping, which only a menu with toppings has a price for.
+  if (part.indian && !catalog.toppings)
+    throw new RecipeError(`${label}This menu has no price for Indian style. Take Indian style off`);
+  const ingredients: string[] = part.indian
+    ? [...pizza.ingredients, ...INDIAN_STYLE]
+    : pizza.ingredients;
+  const has = (name: unknown) => ingredients.includes(name as string);
   if (!removed.every(has))
     throw new RecipeError(
       `${label}${pizza.name} does not have that ingredient. Choose what to remove again`,
@@ -102,7 +114,7 @@ function checkPart(catalog: PizzaCatalog, raw: unknown, label: string): void {
     if (!topping)
       throw new RecipeError(`${label}That topping is not on the menu. Pick another topping`);
     const name = topping.label.trim().toLowerCase();
-    if (pizza.ingredients.some((ingredient) => ingredient.toLowerCase() === name))
+    if (ingredients.some((ingredient) => ingredient.toLowerCase() === name))
       throw new RecipeError(
         `${label}${pizza.name} already has ${topping.label}. Choose extra ${topping.label} instead`,
       );
@@ -120,7 +132,7 @@ function checkedPizza(catalog: PizzaCatalog, raw: unknown): PizzaRecipe {
   if (!catalog.sizes.some((size) => size.id === recipe.sizeId))
     throw new RecipeError('That size is not on the menu. Pick a size');
 
-  const { whole, halves, cook, cut } = recipe;
+  const { whole, halves, cook, cut, spice } = recipe;
   if (whole != null && halves != null)
     throw new RecipeError('Choose a whole pizza or a half and half, not both');
   if (whole != null) checkPart(catalog, whole, '');
@@ -136,6 +148,8 @@ function checkedPizza(catalog: PizzaCatalog, raw: unknown): PizzaRecipe {
     throw new RecipeError('Choose well done or light bake');
   if (cut != null && cut !== 'square-cut' && cut !== 'uncut')
     throw new RecipeError('Choose square cut or uncut');
+  if (spice != null && !SPICE_LEVELS.includes(spice as SpiceLevel))
+    throw new RecipeError('Choose mild, medium, hot or extra hot');
 
   const copy = copyPizza(recipe as unknown as PizzaRecipe);
   if (copy.halves && JSON.stringify(copy.halves[0]) === JSON.stringify(copy.halves[1]))

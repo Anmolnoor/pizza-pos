@@ -38,17 +38,24 @@ const EMPTY = {
   sizeId: null,
   split: false,
   halves: [
-    { pizzaId: null, removed: [], extra: [], added: [] },
-    { pizzaId: null, removed: [], extra: [], added: [] },
+    { pizzaId: null, removed: [], extra: [], added: [], indian: false },
+    { pizzaId: null, removed: [], extra: [], added: [], indian: false },
   ],
   cook: null,
   cut: null,
+  spice: null,
   dips: {},
   note: '',
   quantity: 1,
 };
 /** One side of the sheet with a pizza chosen and nothing changed on it. */
-const untouched = (pizzaId: string) => ({ pizzaId, removed: [], extra: [], added: [] });
+const untouched = (pizzaId: string) => ({
+  pizzaId,
+  removed: [],
+  extra: [],
+  added: [],
+  indian: false,
+});
 /** What one of the pizza costs as the sheet shows it, from the menu when it is given no products. */
 const unitPrice = (state: object) => sheetQuote(catalog, state, undefined, false).unit;
 const largeGarden = () => newSheet({ pizzaId: 'garden', sizeId: 'large' });

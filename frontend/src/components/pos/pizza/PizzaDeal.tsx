@@ -27,6 +27,7 @@ import {
   PizzaHalves,
   PizzaStepper,
   Segmented,
+  SpicePicker,
   WholeOrHalf,
 } from './PizzaSheet';
 import { ToppingPriceLines } from './PizzaToppings';
@@ -161,6 +162,7 @@ export default function PizzaDeal({
             {t('dealSizeSet', { size: size ?? '' })}
           </span>
           <WholeOrHalf state={sheet} dispatch={send} />
+          <SpicePicker state={sheet} dispatch={send} hideLabel />
         </div>
         <div className="grid grid-cols-2 items-start gap-3">
           <PizzaHalves

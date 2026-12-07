@@ -415,7 +415,7 @@ runCases('pizza-deal-state', {
     );
     same(
       state.pizzas[3].halves[0],
-      { pizzaId: 'island', removed: ['Ham'], extra: [], added: [] },
+      { pizzaId: 'island', removed: ['Ham'], extra: [], added: [], indian: false },
       'one pizza changed',
     );
     same(state.pizzas[2], start.pizzas[2], 'the others are the same objects');

@@ -582,12 +582,23 @@ async function main() {
           twoOnWhole,
           'the recipe fields, extras and toppings included',
         );
-        for (const bad of [{ extra: 'Cheese' }, { added: [7] }, { extra: [{}] }])
+        const bads = [{ extra: 'Cheese' }, { added: [7] }, { extra: [{}] }, { indian: 'yes' }];
+        for (const bad of bads)
           assertEqualOrThrow(
             kdsRecipe({ modifier_selection: whole('garden', bad) }),
             null,
             `${json(bad)} is not a recipe`,
           );
+        const indianHot = {
+          ...whole('garden', { removed: ['Ginger'], extra: ['Garlic'], indian: true }),
+          spice: 'extra-hot',
+        };
+        same(kdsRecipe({ modifier_selection: indianHot }), indianHot, 'Indian style and spice too');
+        assertEqualOrThrow(
+          kdsRecipe({ modifier_selection: { ...indianHot, spice: 'volcanic' } }),
+          null,
+          'an unknown spice is not a recipe',
+        );
       },
 
     'Case 12: a pizza built on the sheet goes through the cart to the order with its charge':
@@ -628,6 +639,24 @@ async function main() {
           [cartSubtotal(), half.data.order.subtotal],
           [25.26, 25.26],
           'the cart and the order agree on 23.00 + 2 x 1.13',
+        );
+
+        cart().clearCart();
+        addFromSheet(
+          tap(
+            newSheet({ pizzaId: 'garden', sizeId: 'large' }),
+            { type: 'indian', half: 0, on: true, names: ['Ginger', 'Garlic', 'Cilantro'] },
+            { type: 'ingredient', half: 0, name: 'Garlic' },
+            { type: 'ingredient', half: 0, name: 'Garlic' },
+            { type: 'spice', spice: 'hot' },
+          ),
+        );
+        const indian = await placeCart();
+        accepted(indian, 201, 'Indian style with extra garlic is accepted');
+        same(
+          [cartSubtotal(), indian.data.order.subtotal],
+          [27.5, 27.5],
+          'Indian style and its extra garlic are two toppings: 23.00 + 2 x 2.25',
         );
       },
 

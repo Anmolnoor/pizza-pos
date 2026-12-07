@@ -20,7 +20,8 @@ import {
 import type { ToppingPrices } from '@/lib/pizza/toppings';
 import type { Product } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import type { CookNote, CutNote, PizzaCatalog } from '@shared/pizza/types';
+import { SPICE_LEVELS } from '@shared/pizza/recipe';
+import type { CookNote, CutNote, PizzaCatalog, SpiceLevel } from '@shared/pizza/types';
 import { PizzaChoice } from './PizzaChoice';
 import { PizzaChanges, ToppingPriceLines } from './PizzaToppings';
 import { QuickButtonSaveAction, useOnlineOrder } from './useQuickButtons';
@@ -120,7 +121,10 @@ export function Segmented({
   );
 }
 
-/** One half, or the whole pizza: which pizza it is, what comes off it, what it has more of and what is added. */
+/**
+ * One half, or the whole pizza: which pizza it is, what comes off it, what it has more of, what is
+ * added and, on a menu with a topping price, Indian style.
+ */
 function HalfColumn({
   catalog,
   label,
@@ -130,6 +134,7 @@ function HalfColumn({
   onPizza,
   onIngredient,
   onTopping,
+  onIndian,
 }: {
   catalog: PizzaCatalog;
   label: string;
@@ -140,6 +145,7 @@ function HalfColumn({
   onPizza: (pizzaId: string) => void;
   onIngredient: (name: string, gone?: boolean) => void;
   onTopping: (toppingId: string) => void;
+  onIndian: (on: boolean, names: string[]) => void;
 }) {
   const t = useTranslations('pizza');
   const pizza = catalog.pizzas.find((entry) => entry.id === half.pizzaId);
@@ -168,6 +174,7 @@ function HalfColumn({
             price={toppingPrice}
             onIngredient={onIngredient}
             onTopping={onTopping}
+            onIndian={onIndian}
           />
         </>
       )}
@@ -224,9 +231,17 @@ export function PizzaHalves({
         dispatch({ type: 'ingredient', half: index, name, extras: extras && !gone })
       }
       onTopping={(toppingId) => dispatch({ type: 'topping', half: index, toppingId })}
+      onIndian={(on, names) => dispatch({ type: 'indian', half: index, on, names })}
     />
   ));
 }
+
+const SPICE_LABELS = {
+  mild: 'spiceMild',
+  medium: 'spiceMedium',
+  hot: 'spiceHot',
+  'extra-hot': 'spiceExtraHot',
+} as const;
 
 /** The cook and the cut, each a row of three. */
 export function CookAndCut({ state, dispatch }: EditorProps) {
@@ -262,6 +277,33 @@ export function CookAndCut({ state, dispatch }: EditorProps) {
         />
       </div>
     </>
+  );
+}
+
+/**
+ * The spice level, one row of four; a second tap on the level chosen clears it. `hideLabel` keeps
+ * its heading for screen readers only, where the row has no room for it.
+ */
+export function SpicePicker({
+  state,
+  dispatch,
+  className,
+  hideLabel,
+}: EditorProps & { className?: string; hideLabel?: boolean }) {
+  const t = useTranslations('pizza');
+  return (
+    <div className={cn('flex items-center gap-3', className)}>
+      <p className={hideLabel ? 'sr-only' : HEADING}>{t('spice')}</p>
+      <Segmented
+        label={t('spice')}
+        value={state.spice}
+        className="flex-1"
+        options={SPICE_LEVELS.map((id) => ({ id, label: t(SPICE_LABELS[id]) }))}
+        onChange={(id) =>
+          dispatch({ type: 'spice', spice: id === state.spice ? null : (id as SpiceLevel) })
+        }
+      />
+    </div>
   );
 }
 
@@ -371,7 +413,7 @@ export default function PizzaSheet({
 
         <div
           data-testid="pizza-sheet-body"
-          className="grid min-h-0 flex-1 grid-cols-[1fr_1fr_18rem] items-start gap-3 overflow-y-auto p-4"
+          className="grid min-h-0 flex-1 grid-cols-[1fr_1fr_18rem] grid-rows-[auto_1fr] items-start gap-3 overflow-y-auto p-4"
         >
           <PizzaHalves
             catalog={catalog}
@@ -380,7 +422,9 @@ export default function PizzaSheet({
             toppingPrices={quote.toppings}
           />
 
-          <div className="space-y-3">
+          <SpicePicker state={state} dispatch={dispatch} className="col-span-2" />
+
+          <div className="col-start-3 row-span-2 row-start-1 space-y-3">
             <CookAndCut state={state} dispatch={dispatch} />
             {catalog.dips.length > 0 && (
               <div role="group" aria-label={t('dips')} className="space-y-2">

@@ -1,13 +1,13 @@
 'use client';
 
 import { useId, useRef, useState } from 'react';
-import { Plus, X } from 'lucide-react';
+import { Check, Plus, X } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
 import type { SheetHalf } from '@/lib/pizza/sheet-state';
 import type { ToppingPrices } from '@/lib/pizza/toppings';
 import { cn } from '@/lib/utils';
-import { MAX_ADDED_TOPPINGS } from '@shared/pizza/toppings';
+import { indianStyleNames, MAX_ADDED_TOPPINGS } from '@shared/pizza/toppings';
 import type { CatalogPizza, PizzaCatalog } from '@shared/pizza/types';
 
 const FOCUS =
@@ -39,12 +39,45 @@ function TakeOff() {
   );
 }
 
+/** One ingredient as a chip reading its state: the name, `NO` and the name struck out, or `EXTRA`. */
+function IngredientChip({
+  name,
+  half,
+  price,
+  onTap,
+}: {
+  name: string;
+  half: SheetHalf;
+  price: number | null;
+  onTap: () => void;
+}) {
+  const t = useTranslations('pizza');
+  const off = half.removed.includes(name);
+  const extra = half.extra.includes(name);
+  return (
+    <button
+      type="button"
+      aria-pressed={off || extra}
+      data-state={off ? 'no' : extra ? 'extra' : 'normal'}
+      onClick={onTap}
+      className={cn(CHIP, FOCUS, off ? OFF : extra ? MORE : NORMAL)}
+    >
+      {off && <span className="font-bold">{t('no')}</span>}
+      {extra && <span className="font-bold">{t('extra')}</span>}
+      {off ? <s>{name}</s> : name}
+      {extra && <Price price={price} />}
+    </button>
+  );
+}
+
 /**
  * The ingredients of one pizza or half as chips, each reading its state in words: the name, `NO`
  * and the name struck through, or `EXTRA`, the name and its price. After them come the toppings
  * added, as `ADD` chips that take the topping off again, and Add, which opens the menu's toppings
  * as a grid. A topping the pizza already has is not listed. A menu without toppings has no Add,
- * and its ingredients go from normal to `NO` and back.
+ * and its ingredients go from normal to `NO` and back. Last comes Indian style, charged as one
+ * topping: while it is on, its ingredients the pizza does not already have sit in a box under the
+ * toppings and tap as the pizza's own do.
  *
  * The chips show everything the pizza holds, whatever the menu says now: a line made before a
  * menu load can hold a topping the menu dropped, shown by its id, or a removal or an extra of an
@@ -59,6 +92,7 @@ export function PizzaChanges({
   price,
   onIngredient,
   onTopping,
+  onIndian,
 }: {
   catalog: PizzaCatalog;
   pizza: CatalogPizza;
@@ -70,6 +104,8 @@ export function PizzaChanges({
   /** `gone` is true for a name the pizza no longer has, which one tap takes off. */
   onIngredient: (name: string, gone?: boolean) => void;
   onTopping: (toppingId: string) => void;
+  /** Puts Indian style on or takes it off; `names` are its ingredients, whose changes go with it. */
+  onIndian: (on: boolean, names: string[]) => void;
 }) {
   const t = useTranslations('pizza');
   const fmt = useFormatCurrency();
@@ -80,33 +116,28 @@ export function PizzaChanges({
   /** Where the focus goes when the chip that had it is gone: Add, or the chips when there is none. */
   const refocus = () => (add.current ?? chips.current)?.focus();
   const toppings = catalog.toppings?.items ?? [];
-  const gone = [...half.removed, ...half.extra].filter((name) => !pizza.ingredients.includes(name));
-  const has = new Set(pizza.ingredients.map((name) => name.toLowerCase()));
+  const indianNames = indianStyleNames(pizza);
+  const indian = half.indian ? indianNames : [];
+  const boxId = useId();
+  const gone = [...half.removed, ...half.extra].filter(
+    (name) => !pizza.ingredients.includes(name) && !indian.includes(name),
+  );
+  const has = new Set([...pizza.ingredients, ...indian].map((name) => name.toLowerCase()));
   const offered = toppings.filter((topping) => !has.has(topping.label.trim().toLowerCase()));
   const full = half.added.length >= MAX_ADDED_TOPPINGS;
 
   return (
     <>
       <div ref={chips} tabIndex={-1} className="flex flex-wrap gap-2 outline-none">
-        {pizza.ingredients.map((name) => {
-          const off = half.removed.includes(name);
-          const extra = half.extra.includes(name);
-          return (
-            <button
-              key={name}
-              type="button"
-              aria-pressed={off || extra}
-              data-state={off ? 'no' : extra ? 'extra' : 'normal'}
-              onClick={() => onIngredient(name)}
-              className={cn(CHIP, FOCUS, off ? OFF : extra ? MORE : NORMAL)}
-            >
-              {off && <span className="font-bold">{t('no')}</span>}
-              {extra && <span className="font-bold">{t('extra')}</span>}
-              {off ? <s>{name}</s> : name}
-              {extra && <Price price={price} />}
-            </button>
-          );
-        })}
+        {pizza.ingredients.map((name) => (
+          <IngredientChip
+            key={name}
+            name={name}
+            half={half}
+            price={price}
+            onTap={() => onIngredient(name)}
+          />
+        ))}
         {gone.map((name) => {
           const off = half.removed.includes(name);
           return (
@@ -163,6 +194,31 @@ export function PizzaChanges({
             {t('toppingAdd')}
           </button>
         )}
+        {/* Indian style is charged as a topping; a line that has it can always take it off. */}
+        {(catalog.toppings || half.indian) && (
+          <button
+            type="button"
+            aria-pressed={half.indian}
+            aria-controls={half.indian ? boxId : undefined}
+            data-testid="pizza-indian-style"
+            onClick={() => onIndian(!half.indian, indianNames)}
+            className={cn(
+              CHIP,
+              FOCUS,
+              half.indian
+                ? MORE
+                : 'border-dashed border-brand text-brand hover:bg-muted dark:text-indigo-300',
+            )}
+          >
+            {half.indian ? (
+              <Check size={16} aria-hidden className="shrink-0" />
+            ) : (
+              <Plus size={16} aria-hidden className="shrink-0" />
+            )}
+            {t('indianStyle')}
+            <Price price={price} />
+          </button>
+        )}
       </div>
       {listing && offered.length > 0 && (
         <div
@@ -195,6 +251,30 @@ export function PizzaChanges({
                 </button>
               );
             })}
+          </div>
+        </div>
+      )}
+      {indian.length > 0 && (
+        <div
+          id={boxId}
+          role="group"
+          aria-label={t('indianStyle')}
+          data-testid="pizza-indian-box"
+          className="mt-2 rounded-lg bg-muted p-2"
+        >
+          <p className="mb-1.5 text-xs font-semibold text-muted-foreground">
+            {t('indianStyleHint')}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {indian.map((name) => (
+              <IngredientChip
+                key={name}
+                name={name}
+                half={half}
+                price={price}
+                onTap={() => onIngredient(name)}
+              />
+            ))}
           </div>
         </div>
       )}

@@ -536,7 +536,11 @@ runCases('Pizza toppings', {
 
   'Case 14: an ingredient cycles normal, NO, EXTRA, normal': () => {
     const start = newSheet({ pizzaId: 'garden', sizeId: 'large' });
-    same(start.halves[0], { pizzaId: 'garden', removed: [], extra: [], added: [] }, 'normal');
+    same(
+      start.halves[0],
+      { pizzaId: 'garden', removed: [], extra: [], added: [], indian: false },
+      'normal',
+    );
     const once = tap(start, olives);
     same([once.halves[0].removed, once.halves[0].extra], [['Olives'], []], 'one tap: NO');
     const twice = tap(once, olives);
@@ -588,7 +592,7 @@ runCases('Pizza toppings', {
     const other = tap(added, { type: 'ingredient', half: 0, name: 'Ham' }, choose(0, 'garden'));
     same(
       other.halves[0],
-      { pizzaId: 'garden', removed: [], extra: [], added: [] },
+      { pizzaId: 'garden', removed: [], extra: [], added: [], indian: false },
       'another pizza starts with nothing changed',
     );
     same(tap(added, choose(0, 'island')), added, 'the same pizza chosen again keeps everything');
@@ -650,7 +654,13 @@ runCases('Pizza toppings', {
       });
       same(
         loaded.halves[0],
-        { pizzaId: 'garden', removed: ['Olives'], extra: ['Cheese'], added: ['bacon'] },
+        {
+          pizzaId: 'garden',
+          removed: ['Olives'],
+          extra: ['Cheese'],
+          added: ['bacon'],
+          indian: false,
+        },
         'the chips the line was saved with',
       );
       same(sheetLine(catalog(), loaded).recipe, recipe, 'saved unchanged it is the same recipe');
@@ -771,7 +781,7 @@ runCases('Pizza toppings', {
     const opened = newDeal(deal, threeLarge);
     same(
       opened.pizzas[0].halves[0],
-      { pizzaId: 'garden', removed: [], extra: ['Cheese', 'Onions'], added: [] },
+      { pizzaId: 'garden', removed: [], extra: ['Cheese', 'Onions'], added: [], indian: false },
       'a stored deal loads its extras',
     );
     same(dealLine(catalog(), opened).recipe, threeLarge, 'and saves back the same recipe');
@@ -935,6 +945,7 @@ runCases('Pizza toppings', {
         removed: ['Capers'],
         extra: ['Olives', 'Pesto'],
         added: ['bacon', 'gold-leaf'],
+        indian: false,
       },
       'the sheet holds everything the line has, on the menu or not',
     );
@@ -948,7 +959,7 @@ runCases('Pizza toppings', {
     );
     same(
       cleared.halves[0],
-      { pizzaId: 'garden', removed: [], extra: ['Olives'], added: ['bacon'] },
+      { pizzaId: 'garden', removed: [], extra: ['Olives'], added: ['bacon'], indian: false },
       'what the menu still has stays',
     );
     const line = sheetLine(catalog(), cleared);

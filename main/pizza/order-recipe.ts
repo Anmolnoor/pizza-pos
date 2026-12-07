@@ -1,7 +1,7 @@
 /** The recipe on an order line: checked at the API, kept across edits, printed as detail lines. */
 import type Database from 'better-sqlite3';
 import { getDatabase } from '../db';
-import { RecipeError, recipeKey, validateRecipe } from '../../shared/pizza/recipe';
+import { RecipeError, recipeKey, SPICE_LEVELS, validateRecipe } from '../../shared/pizza/recipe';
 import { RECIPE_NOT_PRINTED, slipChanges, ticketLines } from '../../shared/pizza/ticket';
 import {
   HALF_TOPPING_ADDON,
@@ -191,7 +191,8 @@ const isPart = (raw: unknown): boolean => {
     isText(part?.pizzaId) &&
     isNames(part?.removed) &&
     (part?.extra == null || isNames(part.extra)) &&
-    (part?.added == null || isNames(part.added))
+    (part?.added == null || isNames(part.added)) &&
+    (part?.indian == null || part.indian === true)
   );
 };
 
@@ -215,7 +216,8 @@ function isRecipeShaped(raw: unknown): boolean {
       ? Array.isArray(halves) && halves.length === 2 && halves.every(isPart)
       : halves == null && isPart(whole)) &&
     oneOrAbsent(recipe.cook, 'well-done', 'light-bake') &&
-    oneOrAbsent(recipe.cut, 'square-cut', 'uncut')
+    oneOrAbsent(recipe.cut, 'square-cut', 'uncut') &&
+    oneOrAbsent(recipe.spice, ...SPICE_LEVELS)
   );
 }
 

@@ -582,6 +582,104 @@ test.describe('toppings on a pizza', () => {
   });
 });
 
+test.describe('Indian style and the spice level', () => {
+  test.beforeEach(async ({ page }) => {
+    await openPos(page);
+  });
+
+  test('Indian style is one topping, its ingredients tap like the pizza’s own, and the spice prints', async ({
+    page,
+  }) => {
+    const sheet = await openLargeGarden(page);
+    const indian = sheet.getByTestId('pizza-indian-style');
+    await expect(indian).toHaveAttribute('aria-pressed', 'false');
+    await expect(indian).toContainText(money(TOPPING));
+    await indian.click();
+    await expect(indian).toHaveAttribute('aria-pressed', 'true');
+    const box = sheet.getByRole('group', { name: 'Indian style' });
+    await expect(box.getByRole('button')).toHaveText(['Ginger', 'Garlic', 'Cilantro']);
+    await expect(printsAs(sheet)).toHaveText(['LARGE GARDEN', 'INDIAN STYLE']);
+    await expect(addToOrder(sheet)).toContainText(money(LARGE + TOPPING));
+
+    await chip(box, 'Ginger', 'normal').click();
+    await chip(box, 'Garlic', 'normal').click();
+    await chip(box, 'Garlic', 'NO').click();
+    await expect(chip(box, 'Garlic', 'EXTRA')).toHaveAttribute('aria-pressed', 'true');
+    const spice = sheet.getByRole('group', { name: 'Spice' });
+    await spice.getByRole('button', { name: 'Extra hot', exact: true }).click();
+    const extraHot = spice.getByRole('button', { name: 'Extra hot', exact: true });
+    await expect(extraHot).toHaveAttribute('aria-pressed', 'true');
+    await extraHot.click();
+    await expect(extraHot, 'a second tap clears the spice').toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    await expect(printsAs(sheet)).toHaveText([
+      'LARGE GARDEN',
+      'INDIAN STYLE',
+      'NO GINGER',
+      'EXTRA GARLIC',
+    ]);
+    await extraHot.click();
+    await expect(printsAs(sheet)).toHaveText([
+      'LARGE GARDEN',
+      'INDIAN STYLE',
+      'NO GINGER',
+      'EXTRA GARLIC',
+      'SPICE: EXTRA HOT',
+    ]);
+    await expect(addToOrder(sheet)).toContainText(money(LARGE + 2 * TOPPING));
+    await shot(page, 'indian-style-sheet.png');
+
+    await addToOrder(sheet).click();
+    const order = await payInCash(page);
+    const [item] = order.items;
+    expect(
+      typeof item.modifier_selection === 'string'
+        ? JSON.parse(item.modifier_selection)
+        : item.modifier_selection,
+    ).toEqual({
+      kind: 'pizza',
+      v: 1,
+      sizeId: 'large',
+      whole: { pizzaId: 'garden', removed: ['Ginger'], extra: ['Garlic'], indian: true },
+      spice: 'extra-hot',
+    });
+    expect(
+      item.addons.map((addon: { id: string; quantity: number }) => [addon.id, addon.quantity]),
+    ).toEqual([['ad-topping', 2]]);
+  });
+
+  test('on a half and half, Indian style is one half’s, and taking it off drops its changes', async ({
+    page,
+  }) => {
+    const sheet = await openHalfAndHalf(page);
+    const second = half(sheet, '2nd');
+    await second.getByTestId('pizza-indian-style').click();
+    await chip(second.getByRole('group', { name: 'Indian style' }), 'Cilantro', 'normal').click();
+    await expect(printsAs(sheet)).toHaveText([
+      'LARGE HALF & HALF',
+      '1ST: GARDEN',
+      '2ND: CLASSIC PEPPERONI',
+      '  INDIAN STYLE',
+      '  NO CILANTRO',
+    ]);
+    await expect(addToOrder(sheet)).toContainText(money(LARGE + HALF));
+    await expect(half(sheet, '1st').getByTestId('pizza-indian-style')).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+
+    await second.getByTestId('pizza-indian-style').click();
+    await expect(second.getByRole('group', { name: 'Indian style' })).toHaveCount(0);
+    await expect(printsAs(sheet)).toHaveText([
+      'LARGE HALF & HALF',
+      '1ST: GARDEN',
+      '2ND: CLASSIC PEPPERONI',
+    ]);
+  });
+});
+
 test('a menu with no toppings has no Add control, and a second tap puts the ingredient back', async ({
   page,
 }) => {
@@ -594,6 +692,9 @@ test('a menu with no toppings has no Add control, and a second tap puts the ingr
     const sheet = await openLargeGarden(page);
     await expect(sheet.getByText('Ingredients: tap to remove, no charge')).toBeVisible();
     await expect(addTopping(sheet)).toHaveCount(0);
+    await expect(sheet.getByTestId('pizza-indian-style'), 'Indian style has no price').toHaveCount(
+      0,
+    );
     await chip(sheet, 'Olives', 'normal').click();
     await expect(chip(sheet, 'Olives', 'NO')).toBeVisible();
     await chip(sheet, 'Olives', 'NO').click();
