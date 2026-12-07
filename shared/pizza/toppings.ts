@@ -16,6 +16,10 @@ export function indianStyleNames(pizza: CatalogPizza): string[] {
   return INDIAN_STYLE.filter((name) => !has.has(name.toLowerCase()));
 }
 
+/** What one pizza or half has: the pizza's ingredients and, when it is Indian style, what that adds. */
+export const partIngredients = (pizza: CatalogPizza, part: { indian?: unknown }): string[] =>
+  part.indian === true ? [...pizza.ingredients, ...indianStyleNames(pizza)] : pizza.ingredients;
+
 export const isToppingAddon = (id: unknown): boolean =>
   id === TOPPING_ADDON || id === HALF_TOPPING_ADDON;
 

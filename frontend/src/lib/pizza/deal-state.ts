@@ -161,7 +161,7 @@ function pizzaSummary(catalog: PizzaCatalog, recipe: PizzaRecipe): string {
     ...changes('NO', recipe.whole?.removed),
     ...changes('EXTRA', recipe.whole?.extra),
     ...changes('ADD', added),
-    ...(recipe.spice ? [`SPICE: ${recipe.spice.replace('-', ' ').toUpperCase()}`] : []),
+    ...(recipe.spice ? [`SPICE: ${recipe.spice.toUpperCase()}`] : []),
   ].join(' · ');
 }
 

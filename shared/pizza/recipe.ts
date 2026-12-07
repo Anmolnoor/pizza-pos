@@ -8,7 +8,7 @@ import type {
   PizzaRecipe,
   SpiceLevel,
 } from './types';
-import { INDIAN_STYLE, MAX_ADDED_TOPPINGS } from './toppings';
+import { MAX_ADDED_TOPPINGS, partIngredients } from './toppings';
 
 export const SPICE_LEVELS: readonly SpiceLevel[] = ['mild', 'medium', 'hot', 'extra-hot'];
 
@@ -89,9 +89,7 @@ function checkPart(catalog: PizzaCatalog, raw: unknown, label: string): void {
   // Indian style is charged as a topping, which only a menu with toppings has a price for.
   if (part.indian && !catalog.toppings)
     throw new RecipeError(`${label}This menu has no price for Indian style. Take Indian style off`);
-  const ingredients: string[] = part.indian
-    ? [...pizza.ingredients, ...INDIAN_STYLE]
-    : pizza.ingredients;
+  const ingredients = partIngredients(pizza, part);
   const has = (name: unknown) => ingredients.includes(name as string);
   if (!removed.every(has))
     throw new RecipeError(

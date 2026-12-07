@@ -132,6 +132,25 @@ runCases('Indian style and spice level', {
     );
   },
 
+  'a pizza that has garlic, in any case, keeps it its own ingredient under Indian style': () => {
+    const garlicky = {
+      ...catalog,
+      pizzas: [{ ...catalog.pizzas[0], ingredients: [...catalog.pizzas[0].ingredients, 'GARLIC'] }],
+    };
+    refused(
+      whole({ indian: true, removed: ['Garlic'], extra: ['GARLIC'] }),
+      'Garden does not have that ingredient. Choose what to remove again',
+      'Garlic is not a second ingredient beside the pizza’s GARLIC',
+      garlicky,
+    );
+    assertEqualOrThrow(
+      validateRecipe(garlicky, whole({ indian: true, removed: ['GARLIC', 'Ginger'] })).whole.removed
+        .length,
+      2,
+      'the pizza’s GARLIC and Indian Ginger come off',
+    );
+  },
+
   'Indian style is charged as one topping, and each Indian extra as another': () => {
     same(
       toppingCounts(whole({ indian: true, removed: ['Ginger'], extra: ['Garlic'] })),
@@ -160,7 +179,7 @@ runCases('Indian style and spice level', {
     );
     same(
       ticketLines(catalog, validateRecipe(catalog, recipe), 42).detailLines,
-      ['INDIAN STYLE', 'NO GINGER, NO OLIVES', 'EXTRA CILANTRO', 'WELL DONE', 'SPICE: EXTRA HOT'],
+      ['INDIAN STYLE', 'NO GINGER, NO OLIVES', 'EXTRA CILANTRO', 'WELL DONE', 'SPICE: EXTRA-HOT'],
       'ticket lines',
     );
     same(
@@ -171,7 +190,7 @@ runCases('Indian style and spice level', {
         { indent: 0, text: 'NO Olives' },
         { indent: 0, text: '+ EXTRA Cilantro', charge: 'whole' },
         { indent: 0, text: 'WELL DONE' },
-        { indent: 0, text: 'SPICE: EXTRA HOT' },
+        { indent: 0, text: 'SPICE: EXTRA-HOT' },
       ],
       'slip lines, Indian style charged',
     );

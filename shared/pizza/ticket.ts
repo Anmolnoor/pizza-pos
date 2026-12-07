@@ -59,9 +59,8 @@ function namesOf(catalog: PizzaCatalog) {
 const notesOf = (pizza: PizzaRecipe) =>
   [pizza.cook, pizza.cut].filter(Boolean).join(', ').replace(/-/g, ' ');
 
-/** A pizza's spice level as its own line, or '' when it has none. */
-const spiceOf = (pizza: PizzaRecipe) =>
-  pizza.spice ? `SPICE: ${pizza.spice.replace(/-/g, ' ').toUpperCase()}` : '';
+/** A pizza's spice level as its own line, or ''; `EXTRA-HOT` stays whole when a slip wraps it. */
+const spiceOf = (pizza: PizzaRecipe) => (pizza.spice ? `SPICE: ${pizza.spice.toUpperCase()}` : '');
 
 /** What a deal comes with besides its pizzas: drinks, the wing flavour and the sold description. */
 function dealExtras(catalog: PizzaCatalog, recipe: DealRecipe): string[] {

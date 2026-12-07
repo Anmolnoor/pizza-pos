@@ -7,6 +7,7 @@ import { validateItemNotes } from '../routes/orders-validation';
 import { resolveOrderItemVariant } from '../services/product-variants';
 import { checkLineRecipe, readCatalog } from './order-recipe';
 import { RecipeError } from '../../shared/pizza/recipe';
+import { partIngredients } from '../../shared/pizza/toppings';
 import type { OrderLineRecipe, QuickButton } from '../../shared/pizza/types';
 
 /** The colour names the POS gives categories: the keys of `CATEGORY_COLORS` in its product grid. */
@@ -128,7 +129,8 @@ function leftTheMenu(db: Database.Database, recipe: OrderLineRecipe): string | u
         .get(`pz-${part.pizzaId}`) as { name: string } | undefined;
       return `${product?.name ?? part.pizzaId} is not on the menu. Pick another pizza`;
     }
-    const gone = part.removed.find((name) => !pizza.ingredients.includes(name));
+    const has = partIngredients(pizza, part);
+    const gone = part.removed.find((name) => !has.includes(name));
     if (gone) return `${pizza.name} no longer has ${gone}. Choose what to remove again`;
   }
   return undefined;

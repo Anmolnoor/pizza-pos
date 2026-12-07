@@ -626,7 +626,7 @@ test.describe('Indian style and the spice level', () => {
       'INDIAN STYLE',
       'NO GINGER',
       'EXTRA GARLIC',
-      'SPICE: EXTRA HOT',
+      'SPICE: EXTRA-HOT',
     ]);
     await expect(addToOrder(sheet)).toContainText(money(LARGE + 2 * TOPPING));
     await shot(page, 'indian-style-sheet.png');
