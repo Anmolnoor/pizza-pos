@@ -199,7 +199,7 @@ export function PizzaChanges({
           <button
             type="button"
             aria-pressed={half.indian}
-            aria-controls={half.indian ? boxId : undefined}
+            aria-controls={indian.length > 0 ? boxId : undefined}
             data-testid="pizza-indian-style"
             onClick={() => onIndian(!half.indian, indianNames)}
             className={cn(
