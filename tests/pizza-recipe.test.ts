@@ -624,15 +624,17 @@ runCases('Pizza recipe', {
       ],
     });
     assertEqualOrThrow(largest.pizzas[0].ingredients.length, 60, 'a pizza of 60 ingredients');
-    // An ingredient is removed or extra, never both, so the two lists share the 60.
+    // An ingredient is removed or extra, never both, so the two lists share the 60 and the three
+    // of Indian style; the longest split puts two Indian names in one list and one in the other.
     const half = (pizza: number) => ({
       pizzaId: id(`pizza${pizza}`),
-      removed: largest.pizzas[pizza].ingredients.slice(1),
-      extra: largest.pizzas[pizza].ingredients.slice(0, 1),
+      removed: [...largest.pizzas[pizza].ingredients.slice(1), 'Cilantro', 'Garlic'],
+      extra: [...largest.pizzas[pizza].ingredients.slice(0, 1), 'Ginger'],
       added: largest.toppings.items.slice(0, 10).map((topping: { id: string }) => topping.id),
+      indian: true,
     });
-    // Every pizza a half and half with every ingredient removed or extra and ten toppings added to
-    // each half, every drink picked, five in double figures.
+    // Every pizza a half and half, Indian style, with every ingredient removed or extra and ten
+    // toppings added to each half, every drink picked, five in double figures.
     const recipe = {
       kind: 'deal',
       v: 1,
@@ -644,6 +646,7 @@ runCases('Pizza recipe', {
         halves: [half(0), half(1)],
         cook: 'light-bake',
         cut: 'square-cut',
+        spice: 'extra-hot',
       })),
       pops: Object.fromEntries(
         Array.from({ length: 50 }, (_, index) => [

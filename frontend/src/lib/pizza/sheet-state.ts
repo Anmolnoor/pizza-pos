@@ -6,6 +6,7 @@ import type {
   CutNote,
   PizzaCatalog,
   PizzaRecipe,
+  SpiceLevel,
   TicketLines,
 } from '../../../../shared/pizza/types';
 import type { CartItem, Product } from '@/lib/types';
@@ -22,6 +23,8 @@ export interface SheetHalf {
   extra: string[];
   /** Ids of the menu's toppings put on this side. */
   added: string[];
+  /** Indian style; its ingredients are taken off and made extra in `removed` and `extra`. */
+  indian: boolean;
 }
 
 const emptyHalf = (pizzaId: string | null = null): SheetHalf => ({
@@ -29,6 +32,7 @@ const emptyHalf = (pizzaId: string | null = null): SheetHalf => ({
   removed: [],
   extra: [],
   added: [],
+  indian: false,
 });
 
 export interface SheetState {
@@ -39,6 +43,7 @@ export interface SheetState {
   halves: [SheetHalf, SheetHalf];
   cook: CookNote | null;
   cut: CutNote | null;
+  spice: SpiceLevel | null;
   /** Dip id to how many. */
   dips: Record<string, number>;
   note: string;
@@ -62,8 +67,11 @@ export type SheetAction =
   | { type: 'ingredient'; half: 0 | 1; name: string; extras?: boolean }
   /** Puts one of the menu's toppings on that half, or takes it off again. */
   | { type: 'topping'; half: 0 | 1; toppingId: string }
+  /** Indian style on that half, or off; off also drops what was taken off or made extra of `names`. */
+  | { type: 'indian'; half: 0 | 1; on: boolean; names: string[] }
   | { type: 'cook'; cook: CookNote | null }
   | { type: 'cut'; cut: CutNote | null }
+  | { type: 'spice'; spice: SpiceLevel | null }
   | { type: 'dip'; dipId: string; count: number }
   | { type: 'note'; note: string }
   | { type: 'quantity'; quantity: number }
@@ -97,6 +105,7 @@ export function newSheet(
     halves: [emptyHalf(start.pizzaId), emptyHalf()],
     cook: null,
     cut: null,
+    spice: null,
     dips: {},
     note: '',
     quantity: 1,
@@ -120,6 +129,7 @@ function sheetOf(line: SheetSourceLine): SheetState | null {
       removed: [...part.removed],
       extra: [...(part.extra ?? [])],
       added: [...(part.added ?? [])],
+      indian: part.indian === true,
     };
   });
   for (const addon of line.addons) {
@@ -130,6 +140,7 @@ function sheetOf(line: SheetSourceLine): SheetState | null {
     ...sheet,
     cook: recipe?.cook ?? null,
     cut: recipe?.cut ?? null,
+    spice: recipe?.spice ?? null,
     note: line.special_instructions,
     quantity: line.quantity,
   };
@@ -174,10 +185,23 @@ export function sheetReducer(state: SheetState, action: SheetAction): SheetState
         : [...half.added, action.toppingId];
       return withHalf(state, action.half, { ...half, added });
     }
+    case 'indian': {
+      const half = state.halves[action.half];
+      if (action.on) return withHalf(state, action.half, { ...half, indian: true });
+      const kept = (names: string[]) => names.filter((name) => !action.names.includes(name));
+      return withHalf(state, action.half, {
+        ...half,
+        indian: false,
+        removed: kept(half.removed),
+        extra: kept(half.extra),
+      });
+    }
     case 'cook':
       return { ...state, cook: action.cook };
     case 'cut':
       return { ...state, cut: action.cut };
+    case 'spice':
+      return { ...state, spice: action.spice };
     case 'dip': {
       const dips = { ...state.dips, [action.dipId]: wholeCount(action.count, 0) };
       if (dips[action.dipId] === 0) delete dips[action.dipId];
@@ -202,6 +226,7 @@ export function sheetDraft(state: SheetState): unknown {
           removed: half.removed,
           ...(half.extra.length > 0 ? { extra: half.extra } : {}),
           ...(half.added.length > 0 ? { added: half.added } : {}),
+          ...(half.indian ? { indian: true } : {}),
         },
   );
   return {
@@ -211,6 +236,7 @@ export function sheetDraft(state: SheetState): unknown {
     ...(state.split ? { halves: [first, second] } : first ? { whole: first } : {}),
     ...(state.cook ? { cook: state.cook } : {}),
     ...(state.cut ? { cut: state.cut } : {}),
+    ...(state.spice ? { spice: state.spice } : {}),
   };
 }
 

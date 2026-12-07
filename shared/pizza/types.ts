@@ -158,7 +158,14 @@ export interface PizzaPart {
   extra?: string[];
   /** Ids from the menu's `toppings` that this pizza does not already have. Absent means none. */
   added?: string[];
+  /**
+   * Indian style: `INDIAN_STYLE`'s ingredients put on, for one topping's price. They are then
+   * ingredients like the pizza's own, so `removed` and `extra` may name them. Absent means not.
+   */
+  indian?: true;
 }
+
+export type SpiceLevel = 'mild' | 'medium' | 'hot' | 'extra-hot';
 
 /**
  * A pizza on an order line, stored as JSON in `order_items.modifier_selection`.
@@ -173,6 +180,7 @@ export interface PizzaRecipe {
   halves?: [PizzaPart, PizzaPart];
   cook?: CookNote;
   cut?: CutNote;
+  spice?: SpiceLevel;
 }
 
 /** A deal on an order line: the deal and every choice its picks ask for. */

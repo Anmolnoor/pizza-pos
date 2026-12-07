@@ -6,7 +6,7 @@ export const PIZZA_PRODUCT_PREFIX = 'pz-';
 
 /**
  * Null for no recipe and for a plain pizza: a whole pizza with nothing removed,
- * made extra or added and no cook or cut note is just its product and size, so
+ * made extra or added, not Indian style and no cook, cut or spice is just its product and size, so
  * a line that says so in a recipe and a line with no recipe are the same line.
  */
 export function lineRecipe<T extends OrderLineRecipe>(recipe: T | null | undefined): T | null {
@@ -16,9 +16,11 @@ export function lineRecipe<T extends OrderLineRecipe>(recipe: T | null | undefin
     recipe.whole?.removed?.length === 0 &&
     !recipe.whole.extra?.length &&
     !recipe.whole.added?.length &&
+    !recipe.whole.indian &&
     !recipe.halves &&
     !recipe.cook &&
-    !recipe.cut;
+    !recipe.cut &&
+    !recipe.spice;
   return plain ? null : recipe;
 }
 

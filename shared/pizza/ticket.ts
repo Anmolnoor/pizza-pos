@@ -59,6 +59,9 @@ function namesOf(catalog: PizzaCatalog) {
 const notesOf = (pizza: PizzaRecipe) =>
   [pizza.cook, pizza.cut].filter(Boolean).join(', ').replace(/-/g, ' ');
 
+/** A pizza's spice level as its own line, or ''; `EXTRA-HOT` stays whole when a slip wraps it. */
+const spiceOf = (pizza: PizzaRecipe) => (pizza.spice ? `SPICE: ${pizza.spice.toUpperCase()}` : '');
+
 /** What a deal comes with besides its pizzas: drinks, the wing flavour and the sold description. */
 function dealExtras(catalog: PizzaCatalog, recipe: DealRecipe): string[] {
   const { drink } = namesOf(catalog);
@@ -98,11 +101,12 @@ export function ticketLines(
   };
   const { pizza: pizzaName, topping: toppingName, heading } = namesOf(catalog);
   const headingOf = (pizza: PizzaRecipe) => heading(pizza).toUpperCase();
-  /** What comes off, what there is more of, what is added: a line each, left out when empty. */
+  /** Indian style, what comes off, what there is more of, what is added: a line each, or none. */
   const addChanges = (indent: number, part: PizzaPart) => {
     const line = (word: string, names: string[]) => {
       if (names.length > 0) add(indent, names.map((name) => `${word} ${name}`).join(', '));
     };
+    if (part.indian) add(indent, 'INDIAN STYLE');
     line('NO', part.removed);
     line('EXTRA', part.extra ?? []);
     line('ADD', (part.added ?? []).map(toppingName));
@@ -113,8 +117,7 @@ export function ticketLines(
       add(indent, `${index === 0 ? '1ST' : '2ND'}: ${pizzaName(half.pizzaId)}`);
       addChanges(indent + 2, half);
     });
-    const notes = notesOf(pizza);
-    if (notes) add(indent, notes);
+    for (const note of [notesOf(pizza), spiceOf(pizza)]) if (note) add(indent, note);
   };
 
   if (recipe.kind === 'pizza') {
@@ -146,6 +149,7 @@ export function slipChanges(catalog: PizzaCatalog, recipe: OrderLineRecipe): Sli
   const { pizza: pizzaName, topping, heading } = namesOf(catalog);
   const changes: SlipChange[] = [];
   const addPart = (indent: number, part: PizzaPart, charge: 'whole' | 'half') => {
+    if (part.indian) changes.push({ indent, text: '+ INDIAN STYLE', charge });
     for (const name of part.removed) changes.push({ indent, text: `NO ${name}` });
     for (const name of part.extra ?? []) changes.push({ indent, text: `+ EXTRA ${name}`, charge });
     for (const id of part.added ?? []) changes.push({ indent, text: `+ ${topping(id)}`, charge });
@@ -159,8 +163,8 @@ export function slipChanges(catalog: PizzaCatalog, recipe: OrderLineRecipe): Sli
       });
       addPart(indent + 2, half, 'half');
     });
-    const notes = notesOf(pizza);
-    if (notes) changes.push({ indent, text: notes.toUpperCase() });
+    const notes = notesOf(pizza).toUpperCase();
+    for (const text of [notes, spiceOf(pizza)]) if (text) changes.push({ indent, text });
   };
   if (recipe.kind === 'pizza') {
     addPizza(0, recipe);

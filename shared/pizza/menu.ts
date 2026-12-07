@@ -38,10 +38,10 @@ const MAX_ENTRIES = {
 };
 /**
  * The most a deal asks for, so that its fullest recipe fits the 28,000 bytes an order line allows.
- * A half and half with all 60 ingredients of a 240-character description removed from or made
- * extra on each half, ten toppings added to each half and ids of 40 characters is at most 2,965
- * bytes; 50 drinks, a wing flavour and the deal's own fields are at most 2,406 with can counts of
- * two digits. Eight pizzas come to 26,125.
+ * A half and half with all 60 ingredients of a 240-character description and the three of Indian
+ * style removed from or made extra on each half, ten toppings added to each half, the hottest spice
+ * and ids of 40 characters is at most 3,071 bytes; 50 drinks, a wing flavour and the deal's own
+ * fields are at most 2,406 with can counts of two digits. Eight pizzas come to 26,973.
  */
 const MAX_DEAL_PIZZAS = 8;
 const MAX_DEAL_CANS = 99;
